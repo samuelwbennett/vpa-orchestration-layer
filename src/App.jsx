@@ -19,7 +19,6 @@ import ParentView from "./components/ParentView.jsx";
 // Earnings + useIncentives parked 2026-08-27 (removed from the student
 // dashboard at Samuel's request) — files kept in the repo, and the
 // admin/parent redemption views are unaffected.
-import { computeOnTrack } from "./utils/onTrack.js";
 import CollapsibleSection from "./components/CollapsibleSection.jsx";
 import LoadDials from "./components/LoadDials.jsx";
 import { useLoadModel } from "./hooks/useLoadModel.js";
@@ -123,8 +122,6 @@ function SignedInDashboard({ student, signOut }) {
       <div className="app-shell">
         <Header
           studentName={student.display_name}
-          onTrackStatus="yellow"
-          onTrackLabel="Loading…"
           lastUpdated={null}
           onRefresh={refresh}
           onSignOut={signOut}
@@ -139,8 +136,6 @@ function SignedInDashboard({ student, signOut }) {
     );
   }
 
-  const { status: trackStatus, label: trackLabel } = computeOnTrack(apps);
-
   // Apps whose adapter fell back to a degraded (offline) snapshot.
   // Surfacing this matters: without it, a down learning-app backend
   // shows up on the dashboard as silent zeros that look identical to
@@ -152,8 +147,6 @@ function SignedInDashboard({ student, signOut }) {
     <div className="app-shell">
       <Header
         studentName={student.display_name}
-        onTrackStatus={trackStatus}
-        onTrackLabel={trackLabel}
         lastUpdated={lastUpdated}
         onRefresh={refresh}
         onSignOut={signOut}

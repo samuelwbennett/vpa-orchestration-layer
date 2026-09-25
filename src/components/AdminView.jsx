@@ -199,12 +199,6 @@ export default function AdminView({ profile, signOut }) {
                         className="queue-item"
                         onClick={() => openRow(student.rowKey)}
                       >
-                        <span
-                          className={`on-track ${summary.onTrack.status}`}
-                        >
-                          <span className="dot" />
-                          {summary.onTrack.label}
-                        </span>
                         <span className="queue-name">{student.name}</span>
                         <span className="queue-reason">
                           {classLabel(student.classes)} · {summary.reason}
@@ -319,12 +313,6 @@ export default function AdminView({ profile, signOut }) {
                               title={`${a.name}: ${appStatusLabel(a)}`}
                             />
                           ))}
-                        </span>
-                        <span
-                          className={`on-track ${summary.onTrack.status}`}
-                        >
-                          <span className="dot" />
-                          {summary.onTrack.label}
                         </span>
                       </button>
 

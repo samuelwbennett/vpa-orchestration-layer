@@ -124,10 +124,6 @@ function ChildSections({ child }) {
         <div className="card parent-child">
           <div className="parent-child-head">
             <h2 className="parent-child-name">{child.name}</h2>
-            <span className={`on-track ${summary.onTrack.status}`}>
-              <span className="dot" />
-              {parentTone(summary.onTrack.status)}
-            </span>
           </div>
 
           <div className="parent-child-pace">
@@ -243,12 +239,6 @@ function TodayBlocks({ row }) {
 }
 
 // ---- helpers ----
-
-function parentTone(status) {
-  if (status === "green") return "On Track";
-  if (status === "yellow") return "Building up";
-  return "Just getting started";
-}
 
 function parentPace(summary, activeCount) {
   if (activeCount === 0) return "Nothing scheduled today.";

@@ -5,12 +5,10 @@ import { RefreshCw, LogOut } from "lucide-react";
  * Header
  *  - Eyebrow: today's date + "Today's Learning Plan"
  *  - Title: greeting w/ student name
- *  - Right: On-Track pill + "last updated" + refresh + sign-out
+ *  - Right: "last updated" + refresh + sign-out
  */
 export default function Header({
   studentName,
-  onTrackStatus,
-  onTrackLabel,
   lastUpdated,
   onRefresh,
   refreshing,
@@ -30,11 +28,6 @@ export default function Header({
       </div>
 
       <div className="header-right">
-        <div className={`on-track ${onTrackStatus}`}>
-          <span className="dot" />
-          {onTrackLabel}
-        </div>
-
         <button
           className="refresh-btn"
           onClick={onRefresh}

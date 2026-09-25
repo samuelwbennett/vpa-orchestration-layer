@@ -122,10 +122,6 @@ export default function TeacherView({ profile, signOut }) {
                       className="queue-item"
                       onClick={() => openRow(student.rowKey)}
                     >
-                      <span className={`on-track ${summary.onTrack.status}`}>
-                        <span className="dot" />
-                        {summary.onTrack.label}
-                      </span>
                       <span className="queue-name">{student.name}</span>
                       <span className="queue-reason">{summary.reason}</span>
                       {summary.lagging.length > 0 && (
@@ -177,10 +173,6 @@ export default function TeacherView({ profile, signOut }) {
                             title={`${a.name}: ${appStatusLabel(a)}`}
                           />
                         ))}
-                      </span>
-                      <span className={`on-track ${summary.onTrack.status}`}>
-                        <span className="dot" />
-                        {summary.onTrack.label}
                       </span>
                     </button>
 
