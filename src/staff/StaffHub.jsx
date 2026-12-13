@@ -1,0 +1,452 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import * as db from "./data.js";
+import { DAILY_SCHEDULE, NO_PROGRAM, STAR_DATES, PROGRAM_START, PROGRAM_END, dayStatus } from "./calendar.js";
+import "./staff.css";
+
+const TABS = [
+  { id: "today", label: "Today" },
+  { id: "hours", label: "Hours" },
+  { id: "attendance", label: "Attendance" },
+  { id: "students", label: "Students" },
+  { id: "calendar", label: "Calendar" },
+];
+
+export default function StaffHub({ staff, signOut, onOpenOS }) {
+  const [tab, setTab] = useState(() => window.location.hash.replace("#", "") || "today");
+  const [groups, setGroups] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [logins, setLogins] = useState({});
+  const [staffList, setStaffList] = useState([]);
+  const [error, setError] = useState(null);
+  const isAdmin = staff.role === "admin";
+
+  const load = useCallback(async () => {
+    try {
+      const [g, s, l, st] = await Promise.all([
+        db.fetchGroups(), db.fetchStudents(), db.fetchLogins(), db.fetchStaffList(),
+      ]);
+      setGroups(g); setStudents(s); setLogins(l); setStaffList(st);
+      setError(null);
+    } catch (e) {
+      setError(e.message || String(e));
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => { document.title = "Elevate Edwards · Staff"; }, []);
+  useEffect(() => {
+    const onHash = () => { const h = window.location.hash.replace("#", ""); if (TABS.some((t) => t.id === h)) setTab(h); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  function go(id) { setTab(id); window.location.hash = id; window.scrollTo(0, 0); }
+
+  const myGroup = groups.find((g) => g.id === staff.group_id);
+  const first = (staff.full_name || staff.email || "").split(" ")[0];
+
+  return (
+    <div className="ee">
+      <nav className="ee-nav">
+        <div className="ee-nav-in">
+          <span className="ee-brand">Elevate Edwards</span>
+          <div className="ee-tabs">
+            {TABS.map((t) => (
+              <button key={t.id} className={"ee-tab" + (tab === t.id ? " on" : "")} onClick={() => go(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="ee-nav-right">
+            {onOpenOS && <button className="ee-link" onClick={onOpenOS}>Learning OS</button>}
+            <button className="ee-link" onClick={signOut}>Sign out</button>
+          </div>
+        </div>
+      </nav>
+
+      <main className="ee-main">
+        {error && <div className="ee-alert">Something didn't load: {error}. Try refreshing the page.</div>}
+        {tab === "today" && <Today staff={staff} first={first} myGroup={myGroup} isAdmin={isAdmin} go={go} students={students} />}
+        {tab === "hours" && <Hours staff={staff} isAdmin={isAdmin} staffList={staffList} />}
+        {tab === "attendance" && <Attendance staff={staff} isAdmin={isAdmin} groups={groups} students={students} />}
+        {tab === "students" && <Students staff={staff} isAdmin={isAdmin} groups={groups} students={students} logins={logins} reload={load} />}
+        {tab === "calendar" && <Calendar />}
+      </main>
+      <footer className="ee-foot">Elevate Edwards · Spring 2027 · Questions: Adrienne or Juli</footer>
+    </div>
+  );
+}
+
+// ---------------- Today ----------------
+function Today({ staff, first, myGroup, isAdmin, go, students }) {
+  const today = db.isoDate(new Date());
+  const status = dayStatus(today);
+  const mine = students.filter((s) => s.group_id === staff.group_id).length;
+  return (
+    <section>
+      <p className="ee-eyebrow">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · {status.label}</p>
+      <h1 className="ee-h1">Good {greeting()}, {first}.</h1>
+      <div className="ee-grid3">
+        <div className="ee-card">
+          <p className="ee-label">Your group</p>
+          <p className="ee-big">{myGroup ? myGroup.name : isAdmin ? "Coordinator" : "Not set"}</p>
+          <p className="ee-muted">{myGroup ? `Room ${myGroup.room} · ${mine} students` : isAdmin ? "You see every group" : "Ask Adrienne or Juli"}</p>
+        </div>
+        <div className="ee-card">
+          <p className="ee-label">Recess duty</p>
+          <p className="ee-big">{staff.recess_day || "None"}</p>
+          <p className="ee-muted">2:50 to 3:00, main playground</p>
+        </div>
+        <div className="ee-card">
+          <p className="ee-label">Today</p>
+          <p className="ee-big">{status.open ? "Program day" : "No program"}</p>
+          <p className="ee-muted">{status.label}</p>
+        </div>
+      </div>
+      <div className="ee-actions">
+        <button className="ee-btn" onClick={() => go("hours")}>Clock in or out</button>
+        <button className="ee-btn ghost" onClick={() => go("attendance")}>Take attendance</button>
+        <button className="ee-btn ghost" onClick={() => go("students")}>Student logins</button>
+      </div>
+      <h2 className="ee-h2">The day</h2>
+      <div className="ee-card ee-list">
+        {DAILY_SCHEDULE.map((d, i) => (
+          <div key={i} className="ee-row">
+            <span className="ee-time">{d.time}</span>
+            <div><p className="ee-strong">{d.title}</p><p className="ee-muted">{d.note}</p></div>
+          </div>
+        ))}
+      </div>
+      <h2 className="ee-h2">If something happens</h2>
+      <div className="ee-grid3">
+        <div className="ee-card"><p className="ee-strong">Behavior</p><p className="ee-muted">Make a walkie call. The coordinator responds.</p></div>
+        <div className="ee-card"><p className="ee-strong">Hurt or sick</p><p className="ee-muted">Make a walkie call. The coordinator responds.</p></div>
+        <div className="ee-card"><p className="ee-strong">Login trouble</p><p className="ee-muted">Tell Sam right away so students don't lose time.</p></div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------- Hours ----------------
+function Hours({ staff, isAdmin, staffList }) {
+  const [offset, setOffset] = useState(0);
+  const period = db.payPeriod(new Date(), offset);
+  const [mine, setMine] = useState([]);
+  const [all, setAll] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [manual, setManual] = useState({ date: db.isoDate(new Date()), hours: "", notes: "" });
+
+  const load = useCallback(async () => {
+    try {
+      setMine(await db.fetchTimeEntries(period.from, period.to, staff.id));
+      if (isAdmin) setAll(await db.fetchTimeEntries(period.from, period.to));
+    } catch (e) { setMsg(e.message); }
+  }, [period.from, period.to, staff.id, isAdmin]);
+  useEffect(() => { load(); }, [load]);
+
+  const open = mine.find((e) => e.clock_in && !e.clock_out && e.entry_date >= db.isoDate(new Date(Date.now() - 86400000)));
+  const total = sum(mine);
+
+  async function act(fn, ok) {
+    setBusy(true); setMsg(null);
+    try { await fn(); setMsg(ok); await load(); } catch (e) { setMsg("Couldn't save: " + e.message); }
+    setBusy(false);
+  }
+
+  const byStaff = useMemo(() => {
+    const m = {};
+    all.forEach((e) => { m[e.staff_id] = (m[e.staff_id] || 0) + Number(e.hours || 0); });
+    return staffList.filter((s) => m[s.id]).map((s) => ({ ...s, hours: round(m[s.id]) }));
+  }, [all, staffList]);
+
+  function exportCsv() {
+    const names = Object.fromEntries(staffList.map((s) => [s.id, s]));
+    const lines = [["Name", "Email", "Date", "Clock in", "Clock out", "Hours", "Notes"]];
+    [...all].sort((a, b) => a.entry_date.localeCompare(b.entry_date)).forEach((e) => {
+      const s = names[e.staff_id] || {};
+      lines.push([s.full_name || "", s.email || "", e.entry_date, fmtTime(e.clock_in), fmtTime(e.clock_out), e.hours ?? "", e.notes || ""]);
+    });
+    const csv = lines.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `elevate-edwards-hours-${period.from}-to-${period.to}.csv`;
+    a.click();
+  }
+
+  return (
+    <section>
+      <p className="ee-eyebrow">Hours</p>
+      <h1 className="ee-h1">{open ? "You're clocked in." : "Clock in when you arrive."}</h1>
+      <div className="ee-clock">
+        {open ? (
+          <>
+            <p className="ee-muted">Since {fmtTime(open.clock_in)}</p>
+            <button className="ee-btn big" disabled={busy} onClick={() => act(() => db.clockOut(open), "Clocked out. Thank you!")}>Clock out</button>
+          </>
+        ) : (
+          <button className="ee-btn big" disabled={busy} onClick={() => act(() => db.clockIn(staff.id), "Clocked in. Have a great afternoon!")}>Clock in</button>
+        )}
+        {msg && <p className="ee-msg">{msg}</p>}
+      </div>
+
+      <div className="ee-period">
+        <button className="ee-link" onClick={() => setOffset(offset - 1)}>‹ Earlier</button>
+        <span className="ee-strong">Pay period {fmtDate(period.start)} to {fmtDate(period.end)}</span>
+        <button className="ee-link" onClick={() => setOffset(offset + 1)} disabled={offset >= 0}>Later ›</button>
+      </div>
+      <div className="ee-card ee-list">
+        <div className="ee-row head"><span>Date</span><span>In</span><span>Out</span><span>Hours</span></div>
+        {mine.length === 0 && <p className="ee-muted ee-pad">No hours yet in this pay period.</p>}
+        {mine.map((e) => (
+          <div key={e.id} className="ee-row cols4">
+            <span>{fmtDate(new Date(e.entry_date + "T12:00:00"))}</span>
+            <span>{fmtTime(e.clock_in) || "—"}</span>
+            <span>{fmtTime(e.clock_out) || (e.clock_in ? "open" : "—")}</span>
+            <span className="ee-strong">{e.hours ?? "—"}{e.notes ? <span className="ee-muted"> · {e.notes}</span> : null}</span>
+          </div>
+        ))}
+        <div className="ee-row cols4 total"><span>Total</span><span /><span /><span className="ee-strong">{total} hours</span></div>
+      </div>
+
+      <details className="ee-details">
+        <summary>Forgot to clock in? Add hours by hand</summary>
+        <div className="ee-form">
+          <input type="date" value={manual.date} onChange={(e) => setManual({ ...manual, date: e.target.value })} />
+          <input type="number" step="0.25" min="0" max="12" placeholder="Hours" value={manual.hours} onChange={(e) => setManual({ ...manual, hours: e.target.value })} />
+          <input placeholder="Note (optional)" value={manual.notes} onChange={(e) => setManual({ ...manual, notes: e.target.value })} />
+          <button className="ee-btn" disabled={busy || !manual.hours} onClick={() => act(() => db.addManualHours(staff.id, manual.date, manual.hours, manual.notes || "Added by hand"), "Hours added.").then(() => setManual({ ...manual, hours: "", notes: "" }))}>Add</button>
+        </div>
+      </details>
+
+      {isAdmin && (
+        <>
+          <h2 className="ee-h2">All staff this pay period</h2>
+          <div className="ee-card ee-list">
+            {byStaff.length === 0 && <p className="ee-muted ee-pad">No hours logged yet.</p>}
+            {byStaff.map((s) => (
+              <div key={s.id} className="ee-row cols2"><span>{s.full_name || s.email}</span><span className="ee-strong">{s.hours} hours</span></div>
+            ))}
+            <div className="ee-row cols2 total"><span>Total</span><span className="ee-strong">{sum(all)} hours</span></div>
+          </div>
+          <div className="ee-actions"><button className="ee-btn" onClick={exportCsv}>Download for EFEC (CSV)</button></div>
+        </>
+      )}
+    </section>
+  );
+}
+
+// ---------------- Attendance ----------------
+function Attendance({ staff, isAdmin, groups, students }) {
+  const [date, setDate] = useState(db.isoDate(new Date()));
+  const [group, setGroup] = useState(isAdmin ? "all" : staff.group_id);
+  const [marks, setMarks] = useState({});
+  const [saved, setSaved] = useState({});
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    db.fetchAttendance(date).then((m) => { setSaved(m); setMarks(m); }).catch((e) => setMsg(e.message));
+  }, [date]);
+
+  const list = students.filter((s) => group === "all" || s.group_id === group);
+  const counts = { present: 0, absent: 0, excused: 0 };
+  list.forEach((s) => { if (marks[s.id]) counts[marks[s.id]]++; });
+  const dirty = list.filter((s) => marks[s.id] && marks[s.id] !== saved[s.id]);
+
+  async function save() {
+    setBusy(true); setMsg(null);
+    try {
+      await db.saveAttendance(dirty.map((s) => ({ student_id: s.id, attend_date: date, status: marks[s.id] })), staff.id);
+      const m = await db.fetchAttendance(date); setSaved(m); setMarks(m);
+      setMsg(`Saved ${dirty.length} ${dirty.length === 1 ? "student" : "students"}.`);
+    } catch (e) { setMsg("Couldn't save: " + e.message); }
+    setBusy(false);
+  }
+
+  return (
+    <section>
+      <p className="ee-eyebrow">Attendance</p>
+      <h1 className="ee-h1">Who's here today?</h1>
+      <div className="ee-toolbar">
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        {isAdmin && (
+          <select value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="all">All groups</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        )}
+        <button className="ee-btn ghost" onClick={() => { const m = { ...marks }; list.forEach((s) => { if (!m[s.id]) m[s.id] = "present"; }); setMarks(m); }}>Mark the rest present</button>
+      </div>
+      <p className="ee-muted">{counts.present} present · {counts.absent} absent · {counts.excused} excused · {list.length - counts.present - counts.absent - counts.excused} not marked. {dayStatus(date).label}.</p>
+      <div className="ee-card ee-list">
+        {list.length === 0 && <p className="ee-muted ee-pad">No students in this group yet.</p>}
+        {list.map((s) => (
+          <div key={s.id} className="ee-row att">
+            <span><span className="ee-strong">{s.first_name} {s.last_name}</span> <span className="ee-muted">Grade {s.grade} · {s.group_id}</span></span>
+            <span className="ee-seg">
+              {["present", "absent", "excused"].map((k) => (
+                <button key={k} className={"ee-segb " + k + (marks[s.id] === k ? " on" : "")} onClick={() => setMarks({ ...marks, [s.id]: k })}>
+                  {k === "present" ? "Here" : k === "absent" ? "Absent" : "Excused"}
+                </button>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="ee-sticky">
+        <button className="ee-btn" disabled={busy || dirty.length === 0} onClick={save}>{dirty.length ? `Save ${dirty.length} changes` : "All saved"}</button>
+        {msg && <span className="ee-msg">{msg}</span>}
+      </div>
+    </section>
+  );
+}
+
+// ---------------- Students ----------------
+function Students({ staff, isAdmin, groups, students, logins, reload }) {
+  const [group, setGroup] = useState(isAdmin ? "all" : staff.group_id || "all");
+  const [q, setQ] = useState("");
+  const [msg, setMsg] = useState(null);
+  const gName = Object.fromEntries(groups.map((g) => [g.id, g]));
+  const list = students
+    .filter((s) => group === "all" || s.group_id === group)
+    .filter((s) => !q || `${s.first_name} ${s.last_name}`.toLowerCase().includes(q.toLowerCase()));
+
+  async function move(s, g) {
+    try { await db.setStudentGroup(s.id, g); setMsg(`${s.first_name} moved to ${gName[g]?.name || g}.`); reload(); }
+    catch (e) { setMsg("Couldn't move: " + e.message); }
+  }
+  async function editLogin(s, platform) {
+    const cur = logins[s.id]?.[platform] || {};
+    const u = window.prompt(`${platformName(platform)} username for ${s.first_name} ${s.last_name}`, cur.username || "");
+    if (u === null) return;
+    const p = window.prompt(`${platformName(platform)} password`, cur.password || "");
+    if (p === null) return;
+    try { await db.saveLogin(s.id, platform, u.trim(), p.trim()); setMsg("Login saved."); reload(); }
+    catch (e) { setMsg("Couldn't save: " + e.message); }
+  }
+
+  return (
+    <section>
+      <p className="ee-eyebrow">Students</p>
+      <h1 className="ee-h1">Rosters and logins</h1>
+      <div className="ee-toolbar noprint">
+        <select value={group} onChange={(e) => setGroup(e.target.value)}>
+          {isAdmin || !staff.group_id ? <option value="all">All groups</option> : null}
+          {groups.filter((g) => isAdmin || g.id === staff.group_id).map((g) => <option key={g.id} value={g.id}>{g.name} · Room {g.room}</option>)}
+        </select>
+        <input placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="ee-btn" onClick={() => window.print()}>Print login cards</button>
+      </div>
+      {msg && <p className="ee-msg noprint">{msg}</p>}
+      <p className="ee-muted noprint">{list.length} students. Math Academy is for grades 4 and 5; everyone uses IXL. Lexia logins will appear here once Lexia is ready.</p>
+      <div className="ee-card ee-list noprint">
+        <div className="ee-row head stu"><span>Student</span><span>Group</span><span>Math Academy</span><span>IXL</span></div>
+        {list.map((s) => (
+          <div key={s.id} className="ee-row stu">
+            <span><span className="ee-strong">{s.first_name} {s.last_name}</span> <span className="ee-muted">Gr {s.grade}</span></span>
+            <span>
+              {isAdmin ? (
+                <select value={s.group_id || ""} onChange={(e) => move(s, e.target.value)}>
+                  {groups.map((g) => <option key={g.id} value={g.id}>{g.id}</option>)}
+                </select>
+              ) : s.group_id}
+            </span>
+            <LoginCell l={logins[s.id]?.math_academy} na={!["4", "5"].includes(s.grade)} onEdit={isAdmin ? () => editLogin(s, "math_academy") : null} />
+            <LoginCell l={logins[s.id]?.ixl} onEdit={isAdmin ? () => editLogin(s, "ixl") : null} />
+          </div>
+        ))}
+      </div>
+      <div className="ee-cards">
+        {list.map((s) => (
+          <div key={s.id} className="ee-lcard">
+            <p className="ee-lc-g">{gName[s.group_id]?.name || "Group"} · Room {gName[s.group_id]?.room || "___"}</p>
+            <p className="ee-lc-n">{s.first_name} {s.last_name}</p>
+            <p className="ee-lc-s">Grade {s.grade}</p>
+            {["4", "5"].includes(s.grade) && <CardLogin title="MATH ACADEMY" site="mathacademy.com" l={logins[s.id]?.math_academy} />}
+            <CardLogin title="IXL" site="ixl.com · School: elevateedwards" l={logins[s.id]?.ixl} />
+            <p className="ee-lc-f">ELEVATE EDWARDS · SPRING 2027 · {s.student_code}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LoginCell({ l, na, onEdit }) {
+  if (na) return <span className="ee-muted">—</span>;
+  return (
+    <span className="ee-login">
+      {l && l.username ? <><code>{l.username}</code> <code className="pw">{l.password || "reset needed"}</code></> : <span className="ee-muted">Not set up</span>}
+      {onEdit && <button className="ee-link sm" onClick={onEdit}>Edit</button>}
+    </span>
+  );
+}
+function CardLogin({ title, site, l }) {
+  return (
+    <div className="ee-lc-p">
+      <p className="ee-lc-t">{title}</p><p className="ee-lc-site">{site}</p>
+      <p className="ee-lc-kv"><span>USER</span><b>{l?.username || "________________"}</b></p>
+      <p className="ee-lc-kv"><span>PASS</span><b>{l?.password || "________________"}</b></p>
+    </div>
+  );
+}
+
+// ---------------- Calendar ----------------
+function Calendar() {
+  const months = [0, 1, 2, 3, 4];
+  const today = db.isoDate(new Date());
+  return (
+    <section>
+      <p className="ee-eyebrow">Calendar</p>
+      <h1 className="ee-h1">Spring 2027</h1>
+      <p className="ee-muted">Monday to Friday, 2:50 to 5:00. Tuesday, January 5 to Friday, May 28.</p>
+      <div className="ee-legend"><span className="dot open" />Program day <span className="dot off" />No program <span className="dot star" />STAR check</div>
+      <div className="ee-months">
+        {months.map((m) => <Month key={m} month={m} today={today} />)}
+      </div>
+      <h2 className="ee-h2">Key dates</h2>
+      <div className="ee-card ee-list">
+        <div className="ee-row cols2"><span>First day</span><span className="ee-strong">Tuesday, January 5</span></div>
+        {NO_PROGRAM.map((n) => <div key={n.from} className="ee-row cols2"><span>{n.label}</span><span className="ee-strong">{rangeLabel(n.from, n.to)}</span></div>)}
+        {STAR_DATES.map((s) => <div key={s.date} className="ee-row cols2"><span>{s.label}</span><span className="ee-strong">{rangeLabel(s.date, s.date)}</span></div>)}
+        <div className="ee-row cols2"><span>Last day</span><span className="ee-strong">Friday, May 28</span></div>
+      </div>
+    </section>
+  );
+}
+function Month({ month, today }) {
+  const first = new Date(2027, month, 1);
+  const days = new Date(2027, month + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < first.getDay(); i++) cells.push(null);
+  for (let d = 1; d <= days; d++) cells.push(d);
+  return (
+    <div className="ee-card ee-month">
+      <p className="ee-strong">{first.toLocaleDateString("en-US", { month: "long" })}</p>
+      <div className="ee-mgrid">
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i} className="ee-dow">{d}</span>)}
+        {cells.map((d, i) => {
+          if (!d) return <span key={i} />;
+          const iso = db.isoDate(new Date(2027, month, d));
+          const st = dayStatus(iso);
+          const star = STAR_DATES.some((s) => s.date === iso);
+          const wk = [0, 6].includes(new Date(2027, month, d).getDay());
+          const cls = star ? "star" : st.open ? "open" : wk || iso < PROGRAM_START || iso > PROGRAM_END ? "" : "off";
+          return <span key={i} title={st.label} className={"ee-day " + cls + (iso === today ? " today" : "")}>{d}</span>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- helpers ----------------
+function greeting() { const h = new Date().getHours(); return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"; }
+function round(n) { return Math.round(n * 100) / 100; }
+function sum(rows) { return round(rows.reduce((t, e) => t + Number(e.hours || 0), 0)); }
+function fmtTime(t) { return t ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ""; }
+function fmtDate(d) { return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); }
+function rangeLabel(a, b) {
+  const f = (s) => new Date(s + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return a === b ? f(a) : `${f(a)} to ${f(b)}`;
+}
+function platformName(p) { return p === "math_academy" ? "Math Academy" : p === "ixl" ? "IXL" : p; }

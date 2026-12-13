@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import StaffHub from "./staff/StaffHub.jsx";
+import { fetchCurrentStaff } from "./staff/data.js";
 import { studentDemoData } from "./data/studentDemoData.js";
 import { useAuth } from "./hooks/useAuth.js";
 import { useStudentSnapshot } from "./hooks/useStudentSnapshot.js";
@@ -50,6 +52,8 @@ export default function App() {
     signOut,
     refresh: refreshAuth,
   } = useAuth();
+  const staffState = useStaffMember(session);
+  const [showOS, setShowOS] = useState(false);
 
   // ---- Auth gates ----
   if (status === "loading") {
@@ -68,6 +72,24 @@ export default function App() {
   }
   if (status === "anonymous") {
     return <Login />;
+  }
+
+  // ---- Elevate Edwards staff (sp_staff) ----
+  // Anyone whose email is on the active staff list gets the staff hub:
+  // hours, attendance, rosters + logins, schedule and calendar. Staff
+  // who also have a Learning OS role can switch views from the hub.
+  if (staffState.loading) {
+    return <FullScreenMessage>Loading…</FullScreenMessage>;
+  }
+  if (staffState.staff && !showOS) {
+    const hasOS = status === "ready" && !!role;
+    return (
+      <StaffHub
+        staff={staffState.staff}
+        signOut={signOut}
+        onOpenOS={hasOS ? () => setShowOS(true) : null}
+      />
+    );
   }
   if (status === "unlinked") {
     return (
@@ -269,4 +291,21 @@ function FullScreenMessage({ children }) {
       </div>
     </div>
   );
+}
+
+
+// Is the signed-in user on the Elevate Edwards staff list?
+function useStaffMember(session) {
+  const [state, setState] = useState({ loading: false, staff: null });
+  const email = session?.user?.email || null;
+  useEffect(() => {
+    let live = true;
+    if (!email) { setState({ loading: false, staff: null }); return; }
+    setState({ loading: true, staff: null });
+    fetchCurrentStaff()
+      .then((staff) => live && setState({ loading: false, staff }))
+      .catch(() => live && setState({ loading: false, staff: null }));
+    return () => { live = false; };
+  }, [email]);
+  return state;
 }
