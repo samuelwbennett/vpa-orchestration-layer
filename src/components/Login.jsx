@@ -77,7 +77,7 @@ export default function Login() {
     return (
       <div className="login-shell">
         <div className="login-card">
-          <div className="brand-mark">VPA</div>
+          <div className="brand-mark">Elevate Edwards · VPA</div>
           <h1 className="login-title">Check your email</h1>
           <p className="login-sub">
             We sent a one-time sign-in link to <strong>{email}</strong>. Tap it
@@ -103,7 +103,7 @@ export default function Login() {
     return (
       <div className="login-shell">
         <div className="login-card">
-          <div className="brand-mark">VPA</div>
+          <div className="brand-mark">Elevate Edwards · VPA</div>
           <h1 className="login-title">Check your email</h1>
           <p className="login-sub">
             If <strong>{email}</strong> has an account, a password-reset link
@@ -130,7 +130,7 @@ export default function Login() {
     return (
       <div className="login-shell">
         <div className="login-card">
-          <div className="brand-mark">VPA</div>
+          <div className="brand-mark">Elevate Edwards · VPA</div>
           <h1 className="login-title">Reset your password</h1>
           <p className="login-sub">
             Enter your account email and we'll send you a link to set a new
@@ -177,11 +177,12 @@ export default function Login() {
   return (
     <div className="login-shell">
       <div className="login-card">
-        <div className="brand-mark">VPA</div>
+        <div className="brand-mark">Elevate Edwards · VPA</div>
         <h1 className="login-title">Sign in</h1>
         <p className="login-sub">
-          Use your VPA account — the same username and password as your reading
-          and math apps.
+          Students: use the same username and password as your reading and
+          math apps. Elevate Edwards staff: choose Email link and enter your
+          school email.
         </p>
 
         <div className="login-tabs">
