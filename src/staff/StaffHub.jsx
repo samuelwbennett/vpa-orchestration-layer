@@ -8,6 +8,7 @@ const TABS = [
   { id: "schedule", label: "Schedule" },
   { id: "hours", label: "Hours" },
   { id: "attendance", label: "Attendance" },
+  { id: "progress", label: "Progress" },
   { id: "students", label: "Students" },
   { id: "calendar", label: "Calendar" },
 ];
@@ -70,6 +71,7 @@ export default function StaffHub({ staff, signOut, onOpenOS }) {
         {tab === "schedule" && <Schedule staff={staff} isAdmin={isAdmin} staffList={staffList} />}
         {tab === "hours" && <Hours staff={staff} isAdmin={isAdmin} staffList={staffList} />}
         {tab === "attendance" && <Attendance staff={staff} isAdmin={isAdmin} groups={groups} students={students} />}
+        {tab === "progress" && <Progress staff={staff} isAdmin={isAdmin} groups={groups} students={students} logins={logins} />}
         {tab === "students" && <Students staff={staff} isAdmin={isAdmin} groups={groups} students={students} logins={logins} reload={load} />}
         {tab === "calendar" && <Calendar />}
       </main>
@@ -108,6 +110,7 @@ function Today({ staff, first, myGroup, isAdmin, go, students }) {
         <button className="ee-btn" onClick={() => go("hours")}>Clock in or out</button>
         <button className="ee-btn ghost" onClick={() => go("attendance")}>Take attendance</button>
         <button className="ee-btn ghost" onClick={() => go("schedule")}>My schedule</button>
+        <button className="ee-btn ghost" onClick={() => go("progress")}>Student progress</button>
         <button className="ee-btn ghost" onClick={() => go("students")}>Student logins</button>
       </div>
       <h2 className="ee-h2">The day</h2>
@@ -369,6 +372,161 @@ function Attendance({ staff, isAdmin, groups, students }) {
         {msg && <span className="ee-msg">{msg}</span>}
       </div>
     </section>
+  );
+}
+
+
+// ---------------- Progress ----------------
+const GOALS = { maDay: 30, maWeek: 150, lexiaDay: 20, lexiaWeek: 100 };
+function weekOf(d, offset = 0) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const dow = (x.getDay() + 6) % 7; // Monday = 0
+  const mon = new Date(x.getTime() - dow * 86400000 + offset * 7 * 86400000);
+  const fri = new Date(mon.getTime() + 4 * 86400000);
+  return { mon, fri, from: db.isoDate(mon), to: db.isoDate(fri) };
+}
+function Progress({ staff, isAdmin, groups, students, logins }) {
+  const [offset, setOffset] = useState(0);
+  const [group, setGroup] = useState(isAdmin ? (groups[0]?.id || "all") : staff.group_id);
+  const [rows, setRows] = useState([]);
+  const [msg, setMsg] = useState(null);
+  const [sort, setSort] = useState("name");
+  const wk = weekOf(new Date(), offset);
+  const todayIso = db.isoDate(new Date());
+  const dayIso = todayIso >= wk.from && todayIso <= wk.to ? todayIso : wk.to;
+
+  const reload = useCallback(() => {
+    db.fetchPlatformDaily(wk.from, wk.to).then(setRows).catch((e) => setMsg(e.message));
+  }, [wk.from, wk.to]);
+  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { if (isAdmin && group === "all" && groups[0]) setGroup(groups[0].id); }, [groups]); // eslint-disable-line
+
+  const list = students.filter((s) => group === "all" || s.group_id === group);
+  const by = {};
+  rows.forEach((r) => {
+    const o = (by[r.student_id] = by[r.student_id] || { maDay: 0, maWeek: 0, ixlDay: 0, ixlWeek: 0, lxDay: 0, lxWeek: 0, any: false, last: null });
+    const isDay = r.day === dayIso;
+    if (r.platform === "math_academy") { o.maWeek += Number(r.xp || 0); if (isDay) o.maDay += Number(r.xp || 0); }
+    if (r.platform === "ixl") { o.ixlWeek += Number(r.minutes || 0); if (isDay) o.ixlDay += Number(r.minutes || 0); }
+    if (r.platform === "lexia") { o.lxWeek += Number(r.minutes || 0); if (isDay) o.lxDay += Number(r.minutes || 0); }
+    if (Number(r.xp || 0) > 0 || Number(r.minutes || 0) > 0) { o.any = true; if (!o.last || r.day > o.last) o.last = r.day; }
+  });
+  const usesMA = (s) => ["4", "5"].includes(String(s.grade)) || !!(logins[s.id] && logins[s.id].math_academy);
+  const statusOf = (s) => {
+    const o = by[s.id];
+    if (!o || !o.any) return { k: "none", t: "No activity" };
+    if (usesMA(s)) return o.maDay >= GOALS.maDay ? { k: "ok", t: "Hit today's goal" } : o.maDay > 0 ? { k: "mid", t: "Working" } : { k: "low", t: "Not today" };
+    return o.ixlDay + o.lxDay > 0 ? { k: "ok", t: "Active today" } : { k: "low", t: "Not today" };
+  };
+  let shown = [...list];
+  if (sort === "ma") shown.sort((a, b) => (by[b.id]?.maWeek || 0) - (by[a.id]?.maWeek || 0));
+  if (sort === "status") { const ord = { none: 0, low: 1, mid: 2, ok: 3 }; shown.sort((a, b) => ord[statusOf(a).k] - ord[statusOf(b).k]); }
+  const ma = list.filter(usesMA);
+  const hit = ma.filter((s) => (by[s.id]?.maDay || 0) >= GOALS.maDay).length;
+  const avg = (arr, f) => (arr.length ? Math.round(arr.reduce((t, s) => t + f(s), 0) / arr.length) : 0);
+  const inactive = list.filter((s) => !(by[s.id] && by[s.id].any)).length;
+  const last = rows.reduce((m, r) => (!m || r.updated_at > m ? r.updated_at : m), null);
+  const dayName = new Date(dayIso + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
+
+  return (
+    <section>
+      <p className="ee-eyebrow">Student progress · {rangeLabel(wk.from, wk.to)}</p>
+      <h1 className="ee-h1">Who's on track?</h1>
+      <div className="ee-toolbar">
+        <button className="ee-btn ghost" onClick={() => setOffset(offset - 1)}>‹ Last week</button>
+        <button className="ee-btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Next week ›</button>
+        {isAdmin && (
+          <select value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="all">All groups</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name} · Grade {g.grade_band}</option>)}
+          </select>
+        )}
+        <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          <option value="name">Sort by name</option>
+          <option value="status">Needs help first</option>
+          <option value="ma">Most Math Academy XP</option>
+        </select>
+      </div>
+      <div className="ee-grid4">
+        <div className="ee-card"><p className="ee-label">Math Academy goal</p><p className="ee-big">{hit} of {ma.length}</p><p className="ee-muted">hit {GOALS.maDay} XP {dayName}</p></div>
+        <div className="ee-card"><p className="ee-label">Math Academy XP</p><p className="ee-big">{avg(ma, (s) => by[s.id]?.maWeek || 0)}</p><p className="ee-muted">average this week · goal {GOALS.maWeek}</p></div>
+        <div className="ee-card"><p className="ee-label">IXL time</p><p className="ee-big">{avg(list, (s) => by[s.id]?.ixlWeek || 0)} min</p><p className="ee-muted">average per student this week</p></div>
+        <div className="ee-card"><p className="ee-label">Lexia time</p><p className="ee-big">{avg(list, (s) => by[s.id]?.lxWeek || 0)} min</p><p className="ee-muted">average this week · goal {GOALS.lexiaWeek}</p></div>
+      </div>
+      <div className="ee-card ee-list ee-prog">
+        <div className="ee-row prog head"><span>Student</span><span>Math Academy XP<br /><small>{dayName} · week</small></span><span>IXL minutes<br /><small>{dayName} · week</small></span><span>Lexia minutes<br /><small>{dayName} · week</small></span><span>Status</span></div>
+        {shown.length === 0 && <p className="ee-muted ee-pad">No students in this group yet.</p>}
+        {shown.map((s) => {
+          const o = by[s.id] || {}; const st = statusOf(s); const m = usesMA(s);
+          return (
+            <div key={s.id} className="ee-row prog">
+              <span><span className="ee-strong">{s.first_name} {s.last_name}</span><br /><span className="ee-muted">Grade {s.grade} · {s.group_id}</span></span>
+              <span>{m ? (<><Meter v={o.maDay || 0} goal={GOALS.maDay} label={`${o.maDay || 0} / ${GOALS.maDay}`} /><Meter v={o.maWeek || 0} goal={GOALS.maWeek} label={`${o.maWeek || 0} / ${GOALS.maWeek} week`} thin /></>) : <span className="ee-muted">Uses IXL for math</span>}</span>
+              <span><span className="ee-num">{o.ixlDay || 0}</span><span className="ee-muted"> · {o.ixlWeek || 0} week</span></span>
+              <span><Meter v={o.lxWeek || 0} goal={GOALS.lexiaWeek} label={`${o.lxDay || 0} today · ${o.lxWeek || 0} / ${GOALS.lexiaWeek} week`} thin /></span>
+              <span><span className={"ee-dot " + st.k} />{st.t}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="ee-muted" style={{ marginTop: 12 }}>
+        {inactive ? `${inactive} ${inactive === 1 ? "student has" : "students have"} no activity this week. ` : ""}
+        Goals: {GOALS.maDay} Math Academy XP a day ({GOALS.maWeek} a week) and {GOALS.lexiaDay} minutes of Lexia a day.
+        {last ? ` Updated ${new Date(last).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : " No usage data yet for this week."}
+      </p>
+      {msg && <div className="ee-alert">{msg}</div>}
+      {isAdmin && <ImportUsage students={students} logins={logins} onDone={reload} />}
+    </section>
+  );
+}
+function Meter({ v, goal, label, thin }) {
+  const pct = Math.min(100, goal ? (v / goal) * 100 : 0);
+  return (
+    <div className={"ee-meter" + (thin ? " thin" : "")}>
+      <div className="ee-meter-bar"><div className={"ee-meter-fill" + (v >= goal ? " done" : "")} style={{ width: pct + "%" }} /></div>
+      <span className="ee-meter-l">{label}</span>
+    </div>
+  );
+}
+function ImportUsage({ students, logins, onDone }) {
+  const [text, setText] = useState("");
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  function parse() {
+    const lines = text.trim().split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) return { rows: [], bad: [] };
+    const head = lines[0].split(",").map((h) => h.trim().toLowerCase());
+    const col = (n) => head.findIndex((h) => n.includes(h));
+    const ci = { who: col(["student", "student_code", "username", "code"]), day: col(["date", "day"]), plat: col(["platform", "app"]), xp: col(["xp"]), min: col(["minutes", "time", "min"]) };
+    const byCode = {}; students.forEach((s) => { byCode[String(s.student_code).toLowerCase()] = s.id; byCode[(s.first_name + " " + s.last_name).toLowerCase()] = s.id; });
+    Object.entries(logins).forEach(([id, p]) => Object.values(p).forEach((l) => { if (l && l.username) byCode[String(l.username).toLowerCase()] = id; }));
+    const platOf = (v) => { v = String(v || "").toLowerCase(); return v.includes("math") ? "math_academy" : v.includes("ixl") ? "ixl" : v.includes("lexia") ? "lexia" : null; };
+    const rows = [], bad = [];
+    lines.slice(1).forEach((ln, i) => {
+      const c = ln.split(",").map((x) => x.trim());
+      const id = byCode[String(c[ci.who] || "").toLowerCase()]; const platform = platOf(c[ci.plat]); const day = c[ci.day];
+      if (!id || !platform || !/^\d{4}-\d{2}-\d{2}$/.test(day || "")) { bad.push(i + 2); return; }
+      rows.push({ student_id: id, day, platform, xp: ci.xp >= 0 && c[ci.xp] !== "" ? Number(c[ci.xp]) : null, minutes: ci.min >= 0 && c[ci.min] !== "" ? Number(c[ci.min]) : null });
+    });
+    return { rows, bad };
+  }
+  async function run() {
+    setBusy(true); setMsg(null);
+    try {
+      const { rows, bad } = parse();
+      const n = await db.upsertPlatformDaily(rows);
+      setMsg(`Imported ${n} rows.` + (bad.length ? ` Skipped lines ${bad.slice(0, 12).join(", ")}${bad.length > 12 ? "…" : ""} (unknown student, platform or date).` : ""));
+      if (n) { setText(""); onDone(); }
+    } catch (e) { setMsg("Couldn't import: " + e.message); }
+    setBusy(false);
+  }
+  return (
+    <details className="ee-details">
+      <summary>Coordinators: import usage from Math Academy, IXL or Lexia</summary>
+      <p className="ee-muted" style={{ margin: "10px 0" }}>Paste CSV with a header row: student (code, name or platform username), date (YYYY-MM-DD), platform (Math Academy, IXL or Lexia), xp, minutes. Re-importing a day replaces it.</p>
+      <textarea className="ee-ta" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={"student,date,platform,xp,minutes\ncamila62383,2027-01-05,Math Academy,32,\nmiaramos156,2027-01-05,IXL,,24"} />
+      <div className="ee-form"><button className="ee-btn" disabled={busy || !text.trim()} onClick={run}>Import</button>{msg && <span className="ee-msg">{msg}</span>}</div>
+    </details>
   );
 }
 

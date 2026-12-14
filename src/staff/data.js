@@ -149,6 +149,29 @@ export async function saveAttendance(rows, staffId) {
   if (error) throw error;
 }
 
+
+// ---------- platform usage (Math Academy XP, IXL and Lexia minutes) ----------
+export async function fetchPlatformDaily(from, to) {
+  const { data, error } = await supabase
+    .from("sp_platform_daily")
+    .select("student_id,day,platform,xp,minutes,updated_at")
+    .gte("day", from)
+    .lte("day", to);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function upsertPlatformDaily(rows) {
+  if (!rows.length) return 0;
+  const now = new Date().toISOString();
+  const { error } = await supabase.from("sp_platform_daily").upsert(
+    rows.map((r) => ({ ...r, source: r.source || "import", updated_at: now })),
+    { onConflict: "student_id,day,platform" }
+  );
+  if (error) throw error;
+  return rows.length;
+}
+
 // ---------- dates ----------
 export function isoDate(d) {
   const y = d.getFullYear();
