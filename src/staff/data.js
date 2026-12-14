@@ -15,7 +15,7 @@ export async function fetchCurrentStaff() {
   if (!row) return null;
   const { data: full } = await supabase
     .from("sp_staff")
-    .select("id,email,full_name,role,group_id,recess_day,is_substitute")
+    .select("id,email,full_name,role,group_id,recess_day,is_substitute,sched_role,sched_grade,sched_group,sched_room,sched_days,sched_apps,sched_partners")
     .eq("id", row.id)
     .maybeSingle();
   return full || row;
@@ -34,7 +34,7 @@ export async function fetchGroups() {
 export async function fetchStaffList() {
   const { data, error } = await supabase
     .from("sp_staff")
-    .select("id,email,full_name,role,group_id,recess_day,is_substitute,active")
+    .select("id,email,full_name,role,group_id,recess_day,is_substitute,active,sched_role,sched_grade,sched_group,sched_room,sched_days,sched_apps,sched_partners")
     .eq("active", true)
     .order("full_name");
   if (error) throw error;

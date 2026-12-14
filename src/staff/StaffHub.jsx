@@ -5,6 +5,7 @@ import "./staff.css";
 
 const TABS = [
   { id: "today", label: "Today" },
+  { id: "schedule", label: "Schedule" },
   { id: "hours", label: "Hours" },
   { id: "attendance", label: "Attendance" },
   { id: "students", label: "Students" },
@@ -66,6 +67,7 @@ export default function StaffHub({ staff, signOut, onOpenOS }) {
       <main className="ee-main">
         {error && <div className="ee-alert">Something didn't load: {error}. Try refreshing the page.</div>}
         {tab === "today" && <Today staff={staff} first={first} myGroup={myGroup} isAdmin={isAdmin} go={go} students={students} />}
+        {tab === "schedule" && <Schedule staff={staff} isAdmin={isAdmin} staffList={staffList} />}
         {tab === "hours" && <Hours staff={staff} isAdmin={isAdmin} staffList={staffList} />}
         {tab === "attendance" && <Attendance staff={staff} isAdmin={isAdmin} groups={groups} students={students} />}
         {tab === "students" && <Students staff={staff} isAdmin={isAdmin} groups={groups} students={students} logins={logins} reload={load} />}
@@ -105,6 +107,7 @@ function Today({ staff, first, myGroup, isAdmin, go, students }) {
       <div className="ee-actions">
         <button className="ee-btn" onClick={() => go("hours")}>Clock in or out</button>
         <button className="ee-btn ghost" onClick={() => go("attendance")}>Take attendance</button>
+        <button className="ee-btn ghost" onClick={() => go("schedule")}>My schedule</button>
         <button className="ee-btn ghost" onClick={() => go("students")}>Student logins</button>
       </div>
       <h2 className="ee-h2">The day</h2>
@@ -122,7 +125,75 @@ function Today({ staff, first, myGroup, isAdmin, go, students }) {
         <div className="ee-card"><p className="ee-strong">Hurt or sick</p><p className="ee-muted">Make a walkie call. The coordinator responds.</p></div>
         <div className="ee-card"><p className="ee-strong">Login trouble</p><p className="ee-muted">Tell Sam right away so students don't lose time.</p></div>
       </div>
+      <h2 className="ee-h2">Need a substitute?</h2>
+      <div className="ee-card"><p className="ee-strong">Tell Adrienne or Juli at least 24 hours ahead.</p><p className="ee-muted">They find and confirm your sub. Sick or an emergency: call or text them as soon as you know. Your sub uses your group's roster and login cards here.</p></div>
     </section>
+  );
+}
+
+// ---------------- Schedule ----------------
+function Schedule({ staff, isAdmin, staffList }) {
+  const people = useMemo(() => {
+    const list = (staffList || []).filter((p) => p.sched_role && p.active !== false);
+    if (!list.some((p) => p.id === staff.id) && staff.sched_role) list.unshift(staff);
+    return list.sort((a, b) => (a.full_name || "").localeCompare(b.full_name || ""));
+  }, [staffList, staff]);
+  const [pick, setPick] = useState(staff.sched_role ? staff.id : "");
+  const [all, setAll] = useState(false);
+  const current = people.find((p) => p.id === pick) || (isAdmin ? people[0] : staff.sched_role ? staff : null);
+  const shown = all ? people : current ? [current] : [];
+  return (
+    <section>
+      <p className="ee-eyebrow">Schedule</p>
+      <h1 className="ee-h1">{isAdmin ? "Teacher schedules" : "Your schedule"}</h1>
+      <div className="ee-actions noprint">
+        {isAdmin && (
+          <select className="ee-select" value={current ? current.id : ""} onChange={(e) => { setPick(e.target.value); setAll(false); }}>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+          </select>
+        )}
+        <button className="ee-btn" onClick={() => window.print()}>Print</button>
+        {isAdmin && <button className="ee-btn ghost" onClick={() => { setAll(true); setTimeout(() => window.print(), 50); }}>Print all</button>}
+      </div>
+      {shown.length === 0 && <div className="ee-card"><p className="ee-muted">Your schedule isn't set up yet. Ask Adrienne or Juli.</p></div>}
+      {shown.map((t) => <ScheduleSheet key={t.id} t={t} />)}
+    </section>
+  );
+}
+
+function ScheduleSheet({ t }) {
+  const roving = t.sched_group === "Movement block" || t.sched_group === "Flex block";
+  const duty = t.recess_day && t.recess_day !== "None";
+  const rows = [
+    ["2:50", !duty ? "Students play on the main playground; coordinators supervise." : t.recess_day === "Every day" ? "Recess on the main playground. You help supervise recess every day from 2:50." : `Recess on the main playground. Only on ${t.recess_day}s: you're on recess duty, outside at 2:50. Other days, meet your group at 3:00.`],
+    ["3:00", roving ? "Groups go to their rooms. Your blocks rotate through the groups between 3:10 and 4:55." : "Meet your group outside and walk to your room. Day 1 only: everyone meets in the gym first."],
+    ["3:00–3:10", "Snack in the classroom (coordinator and an EFEC volunteer bring it)."],
+    ["3:10–4:55", "Learning blocks: math, reading, movement and flex (robotics). Game time for students who hit their daily goal."],
+    ["4:55", "Pack up and walk students to the front of the school."],
+    ["5:00", "Dismissal: drive-thru pickup lane and buses. Late pickups stay with the coordinator."],
+  ];
+  return (
+    <div className="ee-sheet">
+      <p className="ee-sh-eb">Elevate Edwards · Spring 2027 · Schedule</p>
+      <p className="ee-sh-name">{t.full_name}</p>
+      <p className="ee-muted">{t.sched_role}</p>
+      <div className="ee-sh-facts">
+        <div><span>Group</span>{t.sched_group || t.group_id || "—"}</div>
+        <div><span>Grade</span>{t.sched_grade || "—"}</div>
+        <div><span>Room</span>{t.sched_room || "—"}</div>
+        <div><span>Recess duty</span>{t.recess_day || "None"}</div>
+      </div>
+      <p><b>Your days:</b> {t.sched_days}{t.sched_apps ? <> · <b>Apps:</b> {t.sched_apps}</> : null}</p>
+      {t.sched_partners && <p><b>Shared with:</b> {t.sched_partners}. Partners confirm their days with Adrienne and Juli.</p>}
+      <div className="ee-sh-table">
+        {rows.map(([a, b]) => <div key={a} className="ee-sh-row"><span>{a}</span><p>{b}</p></div>)}
+      </div>
+      <div className="ee-sh-two">
+        <div className="ee-sh-box"><b>Calendar</b><p>Tue Jan 5 to Fri May 28. No program Jan 28–29, Feb 22–26, Mar 22–26, Apr 19. STAR checks Feb 1, Mar 1, Apr 1, May 3, end of May.</p></div>
+        <div className="ee-sh-box o"><b>Need a substitute?</b><p>Tell Adrienne or Juli at least 24 hours ahead; they find and confirm your sub. Sick or an emergency: call or text them as soon as you know.</p></div>
+      </div>
+      <p className="ee-muted">Coordinators Adrienne Thomas and Juli Cavallo: schedule, subs, families, incidents, dismissal, pay (Adrienne 970.328.3957). Sam Bennett: logins and tech (970.393.1335).</p>
+    </div>
   );
 }
 

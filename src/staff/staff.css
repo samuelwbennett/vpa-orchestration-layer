@@ -75,7 +75,24 @@
 .ee-foot{max-width:1080px;margin:0 auto;padding:24px 22px 40px;color:var(--gray);font-size:12px;border-top:1px solid var(--line)}
 .ee-cards{display:none}
 @media (max-width:760px){.ee-list{padding:4px 16px}.ee-row.att{grid-template-columns:1fr;gap:8px}.ee-segb{padding:6px 12px}.ee-main{padding:32px 16px 96px}.ee-nav-in{padding:0 12px}.ee-btn.big{padding:16px 36px}.ee-row.head,.ee-row.cols4{grid-template-columns:1.2fr .9fr .9fr 1fr;font-size:14px}.ee-grid3,.ee-months{grid-template-columns:1fr}.ee-h1{font-size:34px}.ee-row.stu,.ee-row.head.stu{grid-template-columns:1fr 1fr}.ee-nav-in{gap:10px}.ee-brand{display:none}}
+.ee-select{font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:980px;background:#fff}
+.ee-sheet{background:#fff;border:1px solid var(--line);border-radius:18px;padding:32px 36px;margin-bottom:24px}
+.ee-sheet p{margin:6px 0;line-height:1.45}
+.ee-sh-eb{color:#0066CC;font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.ee-sh-name{font-size:32px;font-weight:700;letter-spacing:-.5px;margin:4px 0 0!important}
+.ee-sh-facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.ee-sh-facts div{background:var(--alt);border-radius:12px;padding:12px 14px;font-weight:600}
+.ee-sh-facts span{display:block;font-size:11px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.06em}
+.ee-sh-table{margin:16px 0}
+.ee-sh-row{display:grid;grid-template-columns:110px 1fr;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
+.ee-sh-row span{font-weight:700;color:#0066CC}.ee-sh-row p{margin:0!important}
+.ee-sh-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+.ee-sh-box{border:1.5px solid #0066CC;border-radius:12px;padding:12px 16px}.ee-sh-box.o{border-color:#FF9F0A}
+@media (max-width:760px){.ee-sh-facts,.ee-sh-two{grid-template-columns:1fr 1fr}.ee-sheet{padding:22px 18px}}
 @media print{
+  .ee-sheet{border:none;border-radius:0;padding:0;margin:0;break-after:page;font-size:11pt}
+  .ee-sh-facts div{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
   .ee-nav,.ee-foot,.noprint,.ee-eyebrow,.ee-h1,.ee-alert{display:none!important}
   .ee-main{padding:0;max-width:none}
   .ee-cards{display:grid;grid-template-columns:1fr 1fr;gap:.2in}
