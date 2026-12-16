@@ -9,6 +9,7 @@ const TABS = [
   { id: "hours", label: "Hours" },
   { id: "attendance", label: "Attendance" },
   { id: "progress", label: "Progress" },
+  { id: "athletics", label: "Athletics" },
   { id: "students", label: "Students" },
   { id: "calendar", label: "Calendar" },
 ];
@@ -72,6 +73,7 @@ export default function StaffHub({ staff, signOut, onOpenOS }) {
         {tab === "hours" && <Hours staff={staff} isAdmin={isAdmin} staffList={staffList} />}
         {tab === "attendance" && <Attendance staff={staff} isAdmin={isAdmin} groups={groups} students={students} />}
         {tab === "progress" && <Progress staff={staff} isAdmin={isAdmin} groups={groups} students={students} logins={logins} />}
+        {tab === "athletics" && <Athletics staff={staff} isAdmin={isAdmin} groups={groups} students={students} />}
         {tab === "students" && <Students staff={staff} isAdmin={isAdmin} groups={groups} students={students} logins={logins} reload={load} />}
         {tab === "calendar" && <Calendar />}
       </main>
@@ -527,6 +529,149 @@ function ImportUsage({ students, logins, onDone }) {
       <textarea className="ee-ta" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={"student,date,platform,xp,minutes\ncamila62383,2027-01-05,Math Academy,32,\nmiaramos156,2027-01-05,IXL,,24"} />
       <div className="ee-form"><button className="ee-btn" disabled={busy || !text.trim()} onClick={run}>Import</button>{msg && <span className="ee-msg">{msg}</span>}</div>
     </details>
+  );
+}
+
+
+// ---------------- Athletics ----------------
+const ATH_WINDOWS = [
+  { id: "baseline", label: "Baseline", dates: "Jan 13–15" },
+  { id: "mid", label: "Mid-term", dates: "Mar 10–12" },
+  { id: "end", label: "End of term", dates: "May 19–21" },
+];
+const SKILLS = [
+  { k: "skill_run", label: "Run" },
+  { k: "skill_jump", label: "Jump and land" },
+  { k: "skill_balance", label: "Balance" },
+  { k: "skill_throw", label: "Throw" },
+  { k: "skill_catch_kick", label: "Catch or kick" },
+];
+const LEVELS = ["Initial", "Emerging", "Competent", "Proficient"];
+const TESTS = [
+  { k: "long_jump_cm", label: "Standing long jump", unit: "cm", min: 1, better: "up", step: "1" },
+  { k: "shuttle_4x10_s", label: "4 × 10 m shuttle", unit: "sec", min: 1, better: "down", step: "0.1" },
+  { k: "shuttle_20m_laps", label: "20 m shuttle run", unit: "laps", min: 3, better: "up", step: "1" },
+];
+const FACES = ["Not much", "Okay", "Loved it"];
+const gradeNum = (g) => (String(g).toUpperCase() === "K" ? 0 : Number(g) || 0);
+
+function Athletics({ staff, isAdmin, groups, students }) {
+  const canEdit = isAdmin || /athlet/i.test(staff.sched_role || "");
+  const [win, setWin] = useState("baseline");
+  const [group, setGroup] = useState(canEdit ? (groups[0]?.id || "all") : staff.group_id);
+  const [rows, setRows] = useState([]);
+  const [open, setOpen] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const reload = useCallback(() => { db.fetchAthletics().then(setRows).catch((e) => setMsg(e.message)); }, []);
+  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { if (canEdit && group === "all" && groups[0]) setGroup(groups[0].id); }, [groups]); // eslint-disable-line
+  const by = {};
+  rows.forEach((r) => { (by[r.student_id] = by[r.student_id] || {})[r.window_key] = r; });
+  const list = students.filter((s) => group === "all" || s.group_id === group);
+  const done = list.filter((s) => by[s.id] && by[s.id][win]).length;
+  const w = ATH_WINDOWS.find((x) => x.id === win);
+  return (
+    <section>
+      <p className="ee-eyebrow">Athletics · {w.label} check · {w.dates}</p>
+      <h1 className="ee-h1">Every child, against their own best</h1>
+      <div className="ee-toolbar">
+        <div className="ee-seg">{ATH_WINDOWS.map((x) => <button key={x.id} className={win === x.id ? "on" : ""} onClick={() => { setWin(x.id); setOpen(null); }}>{x.label}</button>)}</div>
+        {canEdit && (
+          <select value={group} onChange={(e) => { setGroup(e.target.value); setOpen(null); }}>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name} · Grade {g.grade_band}</option>)}
+            <option value="all">All groups</option>
+          </select>
+        )}
+        <span className="ee-muted">{done} of {list.length} checked</span>
+      </div>
+      <p className="ee-muted" style={{ marginBottom: 16 }}>Results are private to the child, their family and staff. No rankings or leaderboards. A win is beating your own last check.</p>
+      <div className="ee-card ee-list">
+        {list.length === 0 && <p className="ee-muted ee-pad">No students in this group yet.</p>}
+        {list.map((s) => {
+          const r = (by[s.id] || {})[win];
+          const isOpen = open === s.id;
+          return (
+            <div key={s.id} className="ee-ath">
+              <button className="ee-row ath" onClick={() => setOpen(isOpen ? null : s.id)}>
+                <span><span className="ee-strong">{s.first_name} {s.last_name}</span><br /><span className="ee-muted">Grade {s.grade} · {s.group_id}</span></span>
+                <span className="ee-skilldots">{SKILLS.map((k) => <span key={k.k} title={k.label} className={"ee-lv lv" + ((r && r[k.k]) || 0)} />)}</span>
+                <span className="ee-muted">{r ? summary(r, by[s.id], win, s) : "Not checked yet"}</span>
+                <span className="ee-chev">{isOpen ? "–" : "+"}</span>
+              </button>
+              {isOpen && <AthForm student={s} win={win} row={r} history={by[s.id] || {}} canEdit={canEdit} staff={staff} onSaved={() => { reload(); setMsg(`Saved ${s.first_name}.`); }} />}
+            </div>
+          );
+        })}
+      </div>
+      {msg && <p className="ee-msg" style={{ marginTop: 12 }}>{msg}</p>}
+    </section>
+  );
+}
+function summary(r, hist, win, s) {
+  const parts = [];
+  const prev = win === "end" ? (hist.mid || hist.baseline) : win === "mid" ? hist.baseline : null;
+  TESTS.forEach((t) => {
+    if (r[t.k] == null || gradeNum(s.grade) < t.min) return;
+    let txt = `${Number(r[t.k])} ${t.unit}`;
+    if (prev && prev[t.k] != null) {
+      const d = Math.round((Number(r[t.k]) - Number(prev[t.k])) * 10) / 10;
+      const good = t.better === "up" ? d > 0 : d < 0;
+      if (d !== 0) txt += good ? ` (best yet, ${d > 0 ? "+" : ""}${d})` : ` (${d > 0 ? "+" : ""}${d})`;
+    }
+    parts.push(txt);
+  });
+  return parts.join(" · ") || "Skills only";
+}
+function AthForm({ student, win, row, history, canEdit, staff, onSaved }) {
+  const g = gradeNum(student.grade);
+  const [f, setF] = useState(() => ({ ...(row || {}) }));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
+  const prev = win === "end" ? (history.mid || history.baseline) : win === "mid" ? history.baseline : null;
+  async function save() {
+    setBusy(true); setErr(null);
+    try {
+      const out = { student_id: student.id, window_key: win, recorded_by: staff.id, note: f.note || null };
+      SKILLS.forEach((k) => { out[k.k] = f[k.k] || null; });
+      TESTS.forEach((t) => { out[t.k] = g >= t.min && f[t.k] !== "" && f[t.k] != null ? Number(f[t.k]) : null; });
+      out.effort = f.effort || null; out.enjoyment = f.enjoyment || null;
+      await db.saveAthletics(out);
+      onSaved();
+    } catch (e) { setErr("Couldn't save: " + e.message); }
+    setBusy(false);
+  }
+  return (
+    <div className="ee-athform">
+      <div className="ee-athgrid">
+        <div>
+          <p className="ee-label">Movement skills</p>
+          {SKILLS.map((k) => (
+            <div key={k.k} className="ee-skillrow">
+              <span>{k.label}</span>
+              <div className="ee-seg small">{LEVELS.map((L, i) => <button key={L} disabled={!canEdit} className={f[k.k] === i + 1 ? "on" : ""} onClick={() => set(k.k, i + 1)}>{L}</button>)}</div>
+            </div>
+          ))}
+        </div>
+        <div>
+          <p className="ee-label">Fitness checks</p>
+          {TESTS.filter((t) => g >= t.min).map((t) => (
+            <label key={t.k} className="ee-testrow">
+              <span>{t.label}{prev && prev[t.k] != null && <span className="ee-muted"> · last {Number(prev[t.k])} {t.unit}</span>}</span>
+              <span><input type="number" inputMode="decimal" step={t.step} disabled={!canEdit} value={f[t.k] ?? ""} onChange={(e) => set(t.k, e.target.value)} /> {t.unit}</span>
+            </label>
+          ))}
+          {g < 1 && <p className="ee-muted">Kindergarten: movement skills only.</p>}
+          <p className="ee-label" style={{ marginTop: 16 }}>Effort (coach)</p>
+          <div className="ee-seg small">{["Some", "Good", "Full"].map((L, i) => <button key={L} disabled={!canEdit} className={f.effort === i + 1 ? "on" : ""} onClick={() => set("effort", i + 1)}>{L}</button>)}</div>
+          <p className="ee-label" style={{ marginTop: 12 }}>How much did you like moving? (child)</p>
+          <div className="ee-seg small">{FACES.map((L, i) => <button key={L} disabled={!canEdit} className={f.enjoyment === i + 1 ? "on" : ""} onClick={() => set("enjoyment", i + 1)}>{["☹️", "😐", "😄"].at(i)} {L}</button>)}</div>
+          <input className="ee-note" placeholder="Note (optional)" disabled={!canEdit} value={f.note || ""} onChange={(e) => set("note", e.target.value)} />
+        </div>
+      </div>
+      {canEdit ? <div className="ee-form"><button className="ee-btn" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save check"}</button>{err && <span className="ee-msg">{err}</span>}</div>
+        : <p className="ee-muted">Only the athletics staff and coordinators can enter checks.</p>}
+    </div>
   );
 }
 

@@ -172,6 +172,24 @@ export async function upsertPlatformDaily(rows) {
   return rows.length;
 }
 
+
+// ---------- athletics checks (movement skills, fitness checks, effort, enjoyment) ----------
+export const ATH_TERM = "spring-2027";
+export async function fetchAthletics(term = ATH_TERM) {
+  const { data, error } = await supabase.from("sp_athletics_checks").select("*").eq("term", term);
+  if (error) throw error;
+  return data || [];
+}
+export async function saveAthletics(row) {
+  const { data, error } = await supabase
+    .from("sp_athletics_checks")
+    .upsert({ ...row, term: row.term || ATH_TERM, updated_at: new Date().toISOString() }, { onConflict: "student_id,term,window_key" })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
 // ---------- dates ----------
 export function isoDate(d) {
   const y = d.getFullYear();

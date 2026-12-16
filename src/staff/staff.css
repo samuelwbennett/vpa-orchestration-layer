@@ -124,3 +124,24 @@
 .ee-dot.ok{background:var(--green)}.ee-dot.mid{background:var(--blue)}.ee-dot.low{background:#FF9F0A}.ee-dot.none{background:var(--red)}
 .ee-ta{width:100%;font:13px ui-monospace,Menlo,monospace;border:1px solid var(--line2);border-radius:10px;padding:10px}
 @media (max-width:760px){.ee-grid4{grid-template-columns:1fr 1fr}.ee-row.prog{grid-template-columns:1fr 1fr}.ee-row.prog.head{display:none}}
+
+.ee-seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.ee-seg button{background:none;border:0;padding:8px 14px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;border-right:1px solid var(--line2)}
+.ee-seg button:last-child{border-right:0}
+.ee-seg button.on{background:var(--blue);color:#fff}
+.ee-seg.small button{padding:6px 10px;font-size:13px}
+.ee-seg button:disabled{cursor:default}
+.ee-ath{border-bottom:1px solid var(--line)}
+.ee-ath:last-child{border-bottom:0}
+.ee-row.ath{width:100%;background:none;border:0;text-align:left;font:inherit;cursor:pointer;grid-template-columns:1.2fr .9fr 1.8fr 24px;gap:16px;align-items:center}
+.ee-skilldots{display:flex;gap:6px}
+.ee-lv{width:14px;height:14px;border-radius:7px;background:#E5E5EA}
+.ee-lv.lv1{background:#FFD8A8}.ee-lv.lv2{background:#9CC2EB}.ee-lv.lv3{background:var(--blue)}.ee-lv.lv4{background:var(--green)}
+.ee-chev{font-size:20px;color:var(--gray);text-align:right}
+.ee-athform{padding:8px 4px 20px}
+.ee-athgrid{display:grid;grid-template-columns:1.3fr 1fr;gap:32px}
+.ee-skillrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0}
+.ee-testrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0}
+.ee-testrow input{width:90px;padding:8px;border:1px solid var(--line2);border-radius:8px;font:inherit}
+.ee-note{width:100%;margin-top:14px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font:inherit}
+@media (max-width:760px){.ee-athgrid{grid-template-columns:1fr}.ee-row.ath{grid-template-columns:1fr auto}.ee-skillrow{flex-direction:column;align-items:flex-start}}
