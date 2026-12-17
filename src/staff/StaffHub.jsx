@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import * as B from "./blocks.js";
+import React, { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import * as db from "./data.js";
 import { DAILY_SCHEDULE, NO_PROGRAM, STAR_DATES, PROGRAM_START, PROGRAM_END, dayStatus } from "./calendar.js";
 import "./staff.css";
@@ -160,6 +161,7 @@ function Schedule({ staff, isAdmin, staffList }) {
         <button className="ee-btn" onClick={() => window.print()}>Print</button>
         {isAdmin && <button className="ee-btn ghost" onClick={() => { setAll(true); setTimeout(() => window.print(), 50); }}>Print all</button>}
       </div>
+      {isAdmin && <ProgramGrid />}
       {shown.length === 0 && <div className="ee-card"><p className="ee-muted">Your schedule isn't set up yet. Ask Adrienne or Juli.</p></div>}
       {shown.map((t) => <ScheduleSheet key={t.id} t={t} />)}
     </section>
@@ -173,7 +175,7 @@ function ScheduleSheet({ t }) {
     ["2:50", !duty ? "Students play on the main playground; coordinators supervise." : t.recess_day === "Every day" ? "Recess on the main playground. You help supervise recess every day from 2:50." : `Recess on the main playground. Only on ${t.recess_day}s: you're on recess duty, outside at 2:50. Other days, meet your group at 3:00.`],
     ["3:00", roving ? "Groups go to their rooms. Your blocks rotate through the groups between 3:10 and 4:55." : "Meet your group outside and walk to your room. Day 1 only: everyone meets in the gym first."],
     ["3:00–3:10", "Snack in the classroom (coordinator and an EFEC volunteer bring it)."],
-    ["3:10–4:55", "Learning blocks: math, reading, movement and flex (robotics). Game time for students who hit their daily goal."],
+    ["3:10–4:55", "Three learning blocks. Your week, block by block, is in the table above."],
     ["4:55", "Pack up and walk students to the front of the school."],
     ["5:00", "Dismissal: drive-thru pickup lane and buses. Late pickups stay with the coordinator."],
   ];
@@ -188,6 +190,7 @@ function ScheduleSheet({ t }) {
         <div><span>Room</span>{t.sched_room || "—"}</div>
         <div><span>Recess duty</span>{t.recess_day || "None"}</div>
       </div>
+      <WeekGrid t={t} />
       <p><b>Your days:</b> {t.sched_days}{t.sched_apps ? <> · <b>Apps:</b> {t.sched_apps}</> : null}</p>
       {t.sched_partners && <p><b>Shared with:</b> {t.sched_partners}. Partners confirm their days with Adrienne and Juli.</p>}
       <div className="ee-sh-table">
@@ -198,6 +201,67 @@ function ScheduleSheet({ t }) {
         <div className="ee-sh-box o"><b>Need a substitute?</b><p>Tell Adrienne or Juli at least 24 hours ahead; they find and confirm your sub. Sick or an emergency: call or text them as soon as you know.</p></div>
       </div>
       <p className="ee-muted">Coordinators Adrienne Thomas and Juli Cavallo: schedule, subs, families, incidents, dismissal, pay (Adrienne 970.328.3957). Sam Bennett: logins and tech (970.393.1335).</p>
+    </div>
+  );
+}
+
+
+const KIND_CLS = { math: "k-math", reading: "k-read", movement: "k-move", flex: "k-flex" };
+
+function WeekGrid({ t }) {
+  const coach = B.coachKey(t);
+  const days = coach
+    ? B.DAYS.filter((d) => B.coachDay(coach, d))
+    : [...new Set(B.teachingDays(t).map((x) => x.day))].filter(Boolean);
+  if (!days.length) return null;
+  const byDay = Object.fromEntries(B.teachingDays(t).map((x) => [x.day, x.group]));
+  const rotNow = B.rotationGroup();
+  return (
+    <div className="ee-wk">
+      <p className="ee-wk-h">{coach ? "Your movement sessions" : "Your blocks, 3:10 to 4:55"}</p>
+      <div className="ee-wk-grid" style={{ gridTemplateColumns: `96px repeat(${days.length}, 1fr)` }}>
+        <div />
+        {days.map((d) => <div key={d} className="ee-wk-day">{d}{!coach && byDay[d] ? <small>Group {byDay[d]}</small> : null}</div>)}
+        {B.BLOCKS.map((b, i) => (
+          <Fragment key={b.n}>
+            <div className="ee-wk-time">{b.start}–{b.end}</div>
+            {days.map((d) => {
+              if (coach) {
+                const g = B.coachDay(coach, d)[i].group;
+                return <div key={d} className="ee-wk-cell k-move"><b>{g === "ROT" ? `Group ${B.ROTATION.join(" or ")}` : `Group ${g}`}</b><span>{g === "ROT" ? `Alternates weekly. This week: Group ${rotNow}` : B.COACH_INFO[coach].where}</span></div>;
+              }
+              const cell = B.groupDay(byDay[d], d)[i];
+              return <div key={d} className={`ee-wk-cell ${KIND_CLS[cell.kind]}`}><b>{B.KIND_LABEL[cell.kind]}</b><span>{cell.kind === "movement" ? `With ${B.COACH_INFO[cell.coach].full.split(" ")[0]}, outside or gym` : cell.note || "In your room"}</span></div>;
+            })}
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProgramGrid() {
+  const [day, setDay] = useState(() => { const i = new Date().getDay(); return B.DAYS[i >= 1 && i <= 5 ? i - 1 : 0]; });
+  return (
+    <div className="ee-card ee-prog noprint-off">
+      <div className="ee-actions" style={{ marginTop: 0 }}>
+        <b style={{ marginRight: 8 }}>Whole program by block</b>
+        <div className="ee-seg">{B.DAYS.map((d) => <button key={d} className={d === day ? "on" : ""} onClick={() => setDay(d)}>{d.slice(0, 3)}</button>)}</div>
+      </div>
+      <div className="ee-wk-grid" style={{ gridTemplateColumns: `96px repeat(${B.GROUPS.length}, 1fr)` }}>
+        <div />
+        {B.GROUPS.map((g) => <div key={g} className="ee-wk-day">Group {g}</div>)}
+        {B.BLOCKS.map((b, i) => (
+          <Fragment key={b.n}>
+            <div className="ee-wk-time">{b.start}–{b.end}</div>
+            {B.GROUPS.map((g) => {
+              const c = B.groupDay(g, day)[i];
+              return <div key={g} className={`ee-wk-cell ${KIND_CLS[c.kind]}`}><b>{c.kind === "flex" ? "Flex" : B.KIND_LABEL[c.kind]}</b>{c.kind === "movement" ? <span>{B.COACH_INFO[c.coach].full.split(" ")[0]}</span> : c.note ? <span>Rotation week: movement</span> : null}</div>;
+            })}
+          </Fragment>
+        ))}
+      </div>
+      <p className="ee-muted" style={{ marginBottom: 0 }}>Wednesday block 3: Zuzana alternates Group {B.ROTATION.join(" and ")} each week (this week: Group {B.rotationGroup()}). Flex is robotics or game time.</p>
     </div>
   );
 }
