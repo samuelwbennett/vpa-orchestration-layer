@@ -15,7 +15,7 @@ export async function fetchCurrentStaff() {
   if (!row) return null;
   const { data: full } = await supabase
     .from("sp_staff")
-    .select("id,email,full_name,role,group_id,recess_day,is_substitute,sched_role,sched_grade,sched_group,sched_room,sched_days,sched_apps,sched_partners")
+    .select("id,email,full_name,role,group_id,recess_day,is_substitute,sched_role,sched_grade,sched_group,sched_room,sched_days,sched_apps,sched_partners,can_athletics")
     .eq("id", row.id)
     .maybeSingle();
   return full || row;
