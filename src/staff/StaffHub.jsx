@@ -556,7 +556,7 @@ const FACES = ["Not much", "Okay", "Loved it"];
 const gradeNum = (g) => (String(g).toUpperCase() === "K" ? 0 : Number(g) || 0);
 
 function Athletics({ staff, isAdmin, groups, students }) {
-  const canEdit = isAdmin || /athlet/i.test(staff.sched_role || "");
+  const canEdit = isAdmin || !!staff.can_athletics;
   const [win, setWin] = useState("baseline");
   const [group, setGroup] = useState(canEdit ? (groups[0]?.id || "all") : staff.group_id);
   const [rows, setRows] = useState([]);
